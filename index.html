@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nagraj Hajiri App</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f4f9;
+  margin: 0;
+  padding: 15px;
+}
+header {
+  background: #123c69;
+  color: white;
+  padding: 20px;
+  text-align: center;
+  border-radius: 12px;
+}
+.box {
+  background: white;
+  padding: 15px;
+  margin-top: 15px;
+  border-radius: 12px;
+}
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0;
+  box-sizing: border-box;
+  border-radius: 7px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+button {
+  background: #123c69;
+  color: white;
+  border: none;
+  font-weight: bold;
+}
+.worker {
+  background: #eef3f8;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 8px;
+}
+.green {background: #16834a;}
+.red {background: #c0392b;}
+h3 {color: #123c69;}
+</style>
+</head>
+<body>
+
+<header>
+<h2>नगराज खींवसर</h2>
+<h3 style="color:white">मजदूर हाजिरी ऐप</h3>
+<p>मजदूरी और पैसों का पूरा हिसाब</p>
+</header>
+
+<div class="box">
+<h3>मजदूर जोड़ें</h3>
+<input id="name" placeholder="मजदूर का नाम">
+<input id="phone" placeholder="मोबाइल नंबर" type="tel">
+<input id="rate" placeholder="प्रतिदिन मजदूरी ₹" type="number">
+<button onclick="addWorker()">मजदूर जोड़ें</button>
+</div>
+
+<div class="box">
+<h3>आज की हाजिरी</h3>
+<input type="date" id="date">
+<div id="attendance"></div>
+</div>
+
+<div class="box">
+<h3>एडवांस / भुगतान</h3>
+<select id="payWorker"></select>
+<input id="amount" type="number" placeholder="रकम ₹">
+<button onclick="addPayment()">पैसे जमा करें</button>
+</div>
+
+<div class="box">
+<h3>महीने का हिसाब</h3>
+<select id="reportWorker"></select>
+<button onclick="showReport()">हिसाब देखें</button>
+<div id="report"></div>
+</div>
+
+<div class="box">
+<h3>मजदूरों की सूची</h3>
+<div id="workers"></div>
+</div>
+
+<script>
+let workers = JSON.parse(localStorage.getItem("workers") || "[]");
+let attendance = JSON.parse(localStorage.getItem("attendance") || "{}");
+let payments = JSON.parse(localStorage.getItem("payments") || "{}");
+
+document.getElementById("date").value =
+new Date().toISOString().slice(0,10);
+
+function save() {
+ localStorage.setItem("workers",JSON.stringify(workers));
+ localStorage.setItem("attendance",JSON.stringify(attendance));
+ localStorage.setItem("payments",JSON.stringify(payments));
+}
+
+function addWorker() {
+ let name=document.getElementById("name").value.trim();
+ let phone=document.getElementById("phone").value.trim();
+ let rate=Number(document.getElementById("rate").value);
+
+ if(!name || !rate) {
+  alert("नाम और मजदूरी जरूर भरें");
+  return;
+ }
+
+ workers.push({
+  id:Date.now(),
+  name,phone,rate
+ });
+
+ save();
+ document.getElementById("name").value="";
+ document.getElementById("phone").value="";
+ document.getElementById("rate").value="";
+ render();
+}
+
+function render() {
+ let list=document.getElementById("workers");
+ let pay=document.getElementById("payWorker");
+ let rep=document.getElementById("reportWorker");
+
+ list.innerHTML="";
+ pay.innerHTML="";
+ rep.innerHTML="";
+
+ workers.forEach(w=>{
+  list.innerHTML+=`
+  <div class="worker">
+  <b>${w.name}</b><br>
+  मोबाइल: ${w.phone || "-"}<br>
+  मजदूरी: ₹${w.rate}
+  <button class="red" onclick="removeWorker(${w.id})">हटाएँ</button>
+  </div>`;
+
+  pay.innerHTML+=`<option value="${w.id}">${w.name}</option>`;
+  rep.innerHTML+=`<option value="${w.id}">${w.name}</option>`;
+ });
+
+ showAttendance();
+}
+
+function removeWorker(id) {
+ if(!confirm("क्या इस मजदूर को हटाना है?")) return;
+ workers=workers.filter(w=>w.id!==id);
+ save();
+ render();
+}
+
+function showAttendance() {
+ let date=document.getElementById("date").value;
+ let box=document.getElementById("attendance");
+ box.innerHTML="";
+
+ workers.forEach(w=>{
+  let key=date+"_"+w.id;
+  let status=attendance[key] || "";
+
+  box.innerHTML+=`
+  <div class="worker">
+  <b>${w.name}</b> - ₹${w.rate}/दिन
+  <select onchange="mark(${w.id},this.value)">
+   <option value="">हाजिरी चुनें</option>
+   <option value="1" ${status==="1"?"selected":""}>पूरी हाजिरी</option>
+   <option value="0.5" ${status==="0.5"?"selected":""}>आधी हाजिरी</option>
+   <option value="0" ${status==="0"?"selected":""}>गैरहाजिर</option>
+  </select>
+  </div>`;
+ });
+}
+
+function mark(id,value) {
+ let key=document.getElementById("date").value+"_"+id;
+ attendance[key]=value;
+ save();
+}
+
+function addPayment() {
+ let id=document.getElementById("payWorker").value;
+ let amount=Number(document.getElementById("amount").value);
+
+ if(!id || amount<=0) {
+  alert("मजदूर और सही रकम चुनें");
+  return;
+ }
+
+ if(!payments[id]) payments[id]=[];
+ payments[id].push({
+  amount,
+  date:new Date().toISOString().slice(0,10)
+ });
+
+ save();
+ document.getElementById("amount").value="";
+ alert("भुगतान दर्ज हो गया");
+}
+
+function showReport() {
+ let id=document.getElementById("reportWorker").value;
+ let w=workers.find(x=>x.id==id);
+ if(!w) return;
+
+ let month=new Date().toISOString().slice(0,7);
+ let days=0;
+
+ Object.keys(attendance).forEach(key=>{
+  if(key.endsWith("_"+id) && key.startsWith(month)) {
+   days+=Number(attendance[key]);
+  }
+ });
+
+ let earned=days*w.rate;
+ let paid=(payments[id]||[])
+ .filter(p=>p.date.startsWith(month))
+ .reduce((sum,p)=>sum+p.amount,0);
+
+ document.getElementById("report").innerHTML=`
+ <div class="worker">
+ <h3>${w.name}</h3>
+ कुल हाजिरी: ${days} दिन<br>
+ कुल मजदूरी: ₹${earned}<br>
+ कुल भुगतान: ₹${paid}<br>
+ <h3>बाकी रकम: ₹${earned-paid}</h3>
+ </div>`;
+}
+
+document.getElementById("date").addEventListener("change",showAttendance);
+
+render();
+</script>
+</body>
+</html>
